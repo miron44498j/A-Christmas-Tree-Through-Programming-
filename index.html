@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>December Snow Studio</title>
+<style>
+:root{color-scheme:dark;--gold:#e7bd70;--ink:#071019}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b12;font-family:Consolas,"Courier New",monospace}
+body{display:grid;place-items:center}
+.stage{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.78vw);max-height:100vh;aspect-ratio:9/16;background:#07111b;overflow:hidden;box-shadow:0 0 70px #000}
+canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;inset:0;pointer-events:none;color:#d6e4df}
+.brand{position:absolute;top:4.1%;left:7%;font-size:clamp(8px,1.2vh,12px);letter-spacing:.24em;text-transform:lowercase;color:#d9d6c7}
+.counter{position:absolute;top:4.1%;right:7%;font-size:clamp(7px,1vh,10px);color:#a9b7b2;letter-spacing:.12em}
+.caption{position:absolute;top:8.4%;width:100%;text-align:center;color:#d7e8dc;font-size:clamp(8px,1.25vh,13px);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 12px #b4e7d4}
+.controls{position:absolute;left:50%;bottom:3.3%;transform:translateX(-50%);display:flex;gap:9px;pointer-events:auto}
+button{font:inherit;color:#e7e8df;background:#101d27dd;border:1px solid #71817b66;border-radius:999px;padding:9px 14px;font-size:11px;cursor:pointer;backdrop-filter:blur(8px)}
+button:hover{border-color:#e7bd70;color:#fff}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.note{position:absolute;bottom:8.5%;left:7%;font-size:8px;color:#71817d;letter-spacing:.12em}
+@media(prefers-reduced-motion:reduce){.caption{letter-spacing:.1em}}
+</style>
+</head>
+<body>
+<main class="stage" aria-label="Animated December snow Christmas tree">
+<canvas id="scene" width="540" height="960"></canvas>
+<div class="hud">
+<div class="brand">december snow</div><div class="counter" id="counter">00:00 / 00:20</div>
+<div class="caption" id="caption">a little winter wonder</div>
+<div class="note">AN ASCII-INSPIRED WINTER SCENE · 1080 × 1920</div>
+<div class="controls"><button id="play">Ⅱ Pause</button><button id="restart">↻ Replay</button><button id="full">⛶ Fullscreen</button></div>
+</div>
+</main>
+<script>
+(()=> {
+const c=document.getElementById('scene'),ctx=c.getContext('2d');
+const counter=document.getElementById('counter'),caption=document.getElementById('caption');
+const W=540,H=960,groundY=690;
+let start=performance.now(),pausedAt=0,paused=false;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const snow=Array.from({length:180},()=>({x:rand(0,W),y:rand(0,H),r:rand(.5,2),v:rand(12,50),phase:rand(0,7)}));
+const stars=Array.from({length:110},()=>({x:rand(0,W),y:rand(30,650),a:rand(.15,.8),s:rand(.4,1.5)}));
+const ornaments=[];
+for(let i=0;i<34;i++){let u=(i+.5)/34,a=i*2.39996+.3*Math.sin(i);ornaments.push({u,a,color:['#d52f42','#e8b84e','#b82e52','#7198ce'][i%4],r:rand(3,5.3)});}
+function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function treePoint(u,a,rot=0){let radius=145*Math.pow(Math.max(0,1-u),.79);let ang=a+rot;return {x:270+radius*Math.cos(ang),y:650-440*u+radius*.17*Math.sin(ang)}}
+function text(x,y,s,color,size=10,align='center'){ctx.font=`${size}px Consolas, monospace`;ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(s,x,y)}
+function draw(t){
+ ctx.clearRect(0,0,W,H);
+ let bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#071321');bg.addColorStop(.6,'#0a1821');bg.addColorStop(1,'#101a20');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ // distant winter glow
+ let glow=ctx.createRadialGradient(270,500,20,270,500,390);glow.addColorStop(0,'#23463833');glow.addColorStop(1,'#07111b00');ctx.fillStyle=glow;ctx.fillRect(0,100,W,650);
+ stars.forEach(s=>{ctx.globalAlpha=s.a*(.65+.35*Math.sin(t*1.7+s.x));ctx.fillStyle='#dce9df';ctx.fillRect(s.x,s.y,s.s,s.s)});ctx.globalAlpha=1;
+ // snowbank
+ ctx.beginPath();ctx.moveTo(0,groundY+20);for(let x=0;x<=W;x+=8)ctx.lineTo(x,groundY+Math.sin(x*.025)*4+Math.pow((x-270)/270,2)*9);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle='#9bb2b044';ctx.fill();
+ ctx.strokeStyle='#c6d9d455';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,groundY+23);for(let x=0;x<=W;x+=8)ctx.lineTo(x,groundY+Math.sin(x*.025)*4+Math.pow((x-270)/270,2)*9);ctx.stroke();
+ // timeline
+ let grow=smooth(t/4),rot=.34*(Math.min(t,14)+Math.min(3,Math.max(0,t-14))-Math.pow(Math.min(3,Math.max(0,t-14)),2)/6);
+ let ribbon=smooth((t-4)/7.4),baubles=smooth((t-7.5)/6.5),star=smooth((t-14.1)/2.4);
+ ctx.save();ctx.translate(270,0);ctx.scale(grow, grow);ctx.translate(-270,0);
+ // trunk
+ ctx.strokeStyle='#9b7455';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(270,650);ctx.lineTo(270,260);ctx.stroke();
+ // layered branch sprays
+ for(let tier=0;tier<17;tier++){
+  let u=.11+.052*tier, y=650-440*u, radius=145*Math.pow(Math.max(0,1-(u-.1)/.9),.79);
+  for(let b=0;b<17-tier/2;b++){
+   let a=(Math.PI*2*(b+.5)/(17-tier/2))+2.4*tier+rot;
+   let len=radius*(.79+.08*Math.sin(b*8+tier));
+   let x2=270+len*Math.cos(a),y2=y+len*.25*Math.sin(a)+35;
+   ctx.strokeStyle=tier%3===0?'#397f55':'#236744';ctx.lineWidth=2.2;
+   ctx.beginPath();ctx.moveTo(270+Math.cos(a)*5,y-5);ctx.quadraticCurveTo(270+Math.cos(a)*len*.58,y+30+Math.sin(a)*len*.15,x2,y2);ctx.stroke();
+   for(let k=0;k<5;k++){
+    let f=.35+k*.12,xx=270+(x2-270)*f,yy=y+(y2-y)*f;
+    ctx.fillStyle=k===4?'#b8d4c0':'#3c8a5a';
+    text(xx+Math.sin(a)*k*3,yy+Math.cos(a)*k*2,k%2?'/':'Y',ctx.fillStyle,8);
+   }
+  }
+ }
+ // gold spiral ribbon
+ if(ribbon>0){
+  ctx.lineWidth=4;ctx.strokeStyle='#d9a84d';ctx.shadowColor='#f0c875';ctx.shadowBlur=9;
+  ctx.beginPath();let end=t/20*7.4+4;for(let u=.08;u<.94;u+=.004){if((u-.08)*11.5>t-4)break;let a=2*Math.PI*(3.45*u)+rot,r=145*Math.pow(1-u,.79)*1.02;let x=270+r*Math.cos(a),y=650-440*u+Math.sin(a)*r*.17; if(u===.08)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();ctx.shadowBlur=0;
+ }
+ // ornaments
+ if(baubles>0)ornaments.forEach(o=>{if(o.u*6.5>t-7.5)return;let p=treePoint(o.u,o.a,rot),g=ctx.createRadialGradient(p.x-2,p.y-2,1,p.x,p.y,9);g.addColorStop(0,'#fff3d2');g.addColorStop(.25,o.color);g.addColorStop(1,'#251b24');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,o.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#eacb8c';ctx.lineWidth=.7;ctx.stroke()});
+ // star
+ if(star>0){let pulse=.75+.25*Math.sin(t*5);ctx.save();ctx.translate(270,202);ctx.rotate(t*.1);ctx.shadowColor='#ffe7a0';ctx.shadowBlur=24*star;ctx.fillStyle=`rgba(255,224,139,${star*pulse})`;ctx.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?7:17;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore()}
+ ctx.restore();
+ // presents
+ if(t>12){let a=smooth((t-12)/2);[['#9b2338',228,657,33],['#294f7b',267,663,29],['#c3ad83',302,660,24]].forEach(([col,x,y,w],i)=>{ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillRect(x-w/2,y-w*.65,w,w*.65);ctx.fillStyle='#e7c274';ctx.fillRect(x-2,y-w*.65,4,w*.65);ctx.fillRect(x-w/2,y-w*.65/2,w,3);ctx.strokeStyle='#e7c274';ctx.beginPath();ctx.arc(x-4,y-w*.7,6,0,Math.PI*1.8);ctx.arc(x+4,y-w*.7,6,Math.PI,Math.PI*2.8);ctx.stroke()});ctx.globalAlpha=1}
+ // falling snow
+ snow.forEach(f=>{let yy=(f.y+t*f.v)%H,xx=(f.x+Math.sin(t*.8+f.phase)*12+W)%W;ctx.globalAlpha=.3+f.r*.22;ctx.fillStyle='#e8f3f1';ctx.beginPath();ctx.arc(xx,yy,f.r,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;
+ // subtle frame lines
+ ctx.strokeStyle='#d3d9c51a';ctx.strokeRect(12,12,W-24,H-24);
+}
+function loop(now){if(!paused){let t=((now-start)/1000)%20;draw(t);let sec=Math.floor(t);counter.textContent=`00:${String(sec).padStart(2,'0')} / 00:20`;caption.textContent=t<4?'the first snow':t<8?'growing in the quiet':t<14?'wrapped in golden light':t<17?'a little more magic':'december snow';}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+document.getElementById('play').onclick=()=>{paused=!paused;let b=document.getElementById('play');b.textContent=paused?'▶ Play':'Ⅱ Pause';if(!paused)start=performance.now()-pausedAt*1000;else pausedAt=((performance.now()-start)/1000)%20};
+document.getElementById('restart').onclick=()=>{start=performance.now();paused=false;pausedAt=0;document.getElementById('play').textContent='Ⅱ Pause'};
+document.getElementById('full').onclick=()=>{let el=document.querySelector('.stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.()};
+})();
+</script>
+</body>
+</html>
